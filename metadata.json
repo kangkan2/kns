@@ -1,0 +1,6 @@
+{
+  "name": "KNS - Jellyfin Client",
+  "description": "A feature-rich Jellyfin client with offline downloads, playback sync, and seamless online/offline switching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
