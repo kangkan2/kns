@@ -83,11 +83,13 @@ export const OfflineDownloadsHub: React.FC<OfflineDownloadsHubProps> = ({
     try {
       setDownloadingSongId(item.Id);
       const blob = await jellyfinApi.downloadItemBlob(item.Id);
-      await offlineStorage.saveDownload(serverUrl, userId || 'guest', item, blob, 'ready', 100);
+      const currentUserId = userId || jellyfinApi.getUserId() || 'guest';
+      await offlineStorage.saveDownload(serverUrl, currentUserId, item, blob, 'ready', 100);
       await loadData();
-      alert(`"${item.Name}" downloaded and saved securely in-app!`);
+      alert(`"${item.Name}" downloaded successfully!`);
     } catch (err: any) {
-      alert('In-app download failed: ' + (err.message || err));
+      console.error('Download error on Android:', err);
+      alert('Download failed. Please check network connection on Android.');
     } finally {
       setDownloadingSongId(null);
     }

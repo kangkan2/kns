@@ -91,28 +91,6 @@ export const WebviewTab: React.FC<WebviewTabProps> = ({
             </div>
 
             <div className="grid grid-cols-1 gap-3 pt-2">
-              <button
-                onClick={async () => {
-                  const itemId = prompt('Enter Jellyfin Song or Media Item ID to download in-app:');
-                  if (!itemId || !itemId.trim()) return;
-                  try {
-                    setShowMenu(false);
-                    const item = await jellyfinApi.getItem(itemId.trim());
-                    const blob = await jellyfinApi.downloadItemBlob(item.Id);
-                    const userId = jellyfinApi.getUserId() || 'guest';
-                    await offlineStorage.saveDownload(serverUrl, userId, item, blob, 'ready', 100);
-                    alert(`"${item.Name}" downloaded and saved inside the app successfully!`);
-                  } catch (err: any) {
-                    alert('Failed to download item in-app: ' + (err.message || err));
-                  }
-                }}
-                className="w-full py-4 px-5 rounded-2xl bg-cyan-400 text-black font-bold text-sm flex items-center justify-between active:scale-95 transition-all shadow-lg"
-              >
-                <div className="flex items-center gap-3.5">
-                  <Download className="w-5 h-5 text-black" />
-                  <span>Download Song In-App</span>
-                </div>
-              </button>
 
               <button
                 onClick={() => {
