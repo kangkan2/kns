@@ -12,6 +12,7 @@ import { VideoPlayerModal } from './components/VideoPlayerModal';
 import { LoginModal } from './components/LoginModal';
 import { jellyfinApi, MediaItem } from './services/jellyfinApi';
 import { offlineStorage } from './services/offlineStorage';
+import { ChromeDownloadManager } from './components/ChromeDownloadManager';
 import { X } from 'lucide-react';
 
 export default function App() {
@@ -71,18 +72,6 @@ export default function App() {
   return (
     <div className="fixed inset-0 w-full h-full bg-[#050608] sm:bg-[#0b0c10] text-slate-100 overflow-hidden font-sans flex items-center justify-center">
       <div className="relative w-full h-full sm:max-w-[412px] sm:max-h-[852px] sm:h-[852px] sm:rounded-[48px] sm:border-[10px] sm:border-[#1a1c23] sm:shadow-[0_25px_80px_rgba(0,0,0,0.85)] overflow-hidden bg-[#0b0c10] flex flex-col">
-        {/* Mobile Device Status Bar (Visible on desktop phone frame) */}
-        <div className="hidden sm:flex items-center justify-between px-7 pt-3.5 pb-1 text-xs font-semibold text-white/90 select-none z-50 bg-[#0b0c10]/80">
-          <span>9:41</span>
-          <div className="w-24 h-4 bg-black rounded-full mx-auto absolute left-1/2 -translate-x-1/2 top-2.5" />
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px]">5G</span>
-            <div className="w-5 h-2.5 border border-white/80 rounded-xs p-0.5 flex items-center">
-              <div className="w-full h-full bg-white rounded-2xs" />
-            </div>
-          </div>
-        </div>
-
         {/* Inner App Container */}
         <div className="relative flex-1 w-full h-full overflow-hidden flex flex-col">
           {/* Immersive Fullscreen Webview with swipe menu */}
@@ -179,6 +168,13 @@ export default function App() {
               isOnline={isOnline}
             />
           )}
+
+          {/* Chrome-style In-App Download Manager Shelf */}
+          <ChromeDownloadManager
+            serverUrl={serverUrl}
+            userId={jellyfinApi.getUserId() || 'guest'}
+            onOpenDownloads={() => setActiveModal('downloads')}
+          />
         </div>
 
         {/* Mobile Home Indicator (Visible on desktop phone frame) */}
