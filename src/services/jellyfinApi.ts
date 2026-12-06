@@ -1,60 +1,53 @@
-/**
- * Jellyfin API Client Service for KNS
- */
-
 export interface JellyfinAuthResult {
   AccessToken: string;
+  ServerId: string;
   User: {
     Id: string;
     Name: string;
     ServerId: string;
-    PrimaryImageTag?: string;
   };
-  ServerId: string;
 }
 
 export interface MediaItem {
   Id: string;
   Name: string;
-  ServerId: string;
-  Overview?: string;
-  Type: 'Movie' | 'Series' | 'Episode' | 'Audio' | 'BoxSet' | 'Folder';
-  ProductionYear?: number;
+  ServerId?: string;
   RunTimeTicks?: number;
-  CommunityRating?: number;
+  Type: string;
+  MediaType?: string;
   ImageTags?: {
     Primary?: string;
     Backdrop?: string;
     Logo?: string;
   };
-  BackdropImageTags?: string[];
-  UserData?: {
-    PlaybackPositionTicks?: number;
-    PlayCount?: number;
-    IsFavorite?: boolean;
-    Played?: boolean;
+  BackdropImageTags?: {
+    Primary?: string;
+    Backdrop?: string;
+    [key: string]: any;
   };
   SeriesName?: string;
-  SeasonName?: string;
-  IndexNumber?: number;
-  ParentIndexNumber?: number;
+  CommunityRating?: number;
+  ProductionYear?: number;
+  Overview?: string;
+  AlbumArtist?: string;
+  Artists?: string[];
   MediaSources?: Array<{
     Id: string;
     Container: string;
     Size?: number;
-    Bitrate?: number;
   }>;
 }
 
 export class JellyfinApiService {
-  private serverUrl: string;
-  private accessToken: string | null;
-  private userId: string | null;
+  private serverUrl: string = 'https://kn.kevx.qzz.io';
+  private accessToken: string | null = localStorage.getItem('kns_access_token');
+  private userId: string | null = localStorage.getItem('kns_user_id');
 
   constructor() {
-    this.serverUrl = localStorage.getItem('kns_server_url') || 'https://kn.kevx.qzz.io';
-    this.accessToken = localStorage.getItem('kns_access_token');
-    this.userId = localStorage.getItem('kns_user_id');
+    const savedServer = localStorage.getItem('kns_server_url');
+    if (savedServer) {
+      this.serverUrl = savedServer.replace(/\/$/, '');
+    }
   }
 
   public getServerUrl(): string {
@@ -70,7 +63,10 @@ export class JellyfinApiService {
     return this.accessToken;
   }
 
-  public getUserId(): string | null {
+  public getUserId(): string {
+    if (!this.userId) {
+      this.userId = localStorage.getItem('kns_user_id') || 'guest';
+    }
     return this.userId;
   }
 
@@ -129,27 +125,38 @@ export class JellyfinApiService {
         'Content-Type': 'application/json',
         'X-Emby-Authorization': 'MediaBrowser Client="KNS", Device="Web Browser", DeviceId="kns-client", Version="10.8.0"'
       },
-      body: JSON.stringify({ Username: username, Pw: pw })
+      body: JSON.stringify({
+        Username: username,
+        Pw: pw
+      })
     });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(errText || 'Authentication failed. Please check username and password.');
-    }
-
+    if (!res.ok) throw new Error('Authentication failed. Check credentials.');
     const data: JellyfinAuthResult = await res.json();
     this.setCredentials(data.AccessToken, data.User.Id);
     return data;
   }
 
   public async getLibraries(): Promise<MediaItem[]> {
-    if (!this.userId) throw new Error('Not authenticated');
-    const res = await fetch(`${this.serverUrl}/Users/${this.userId}/Views`, {
-      headers: this.getHeaders()
-    });
-    if (!res.ok) throw new Error('Failed to fetch libraries');
-    const data = await res.json();
-    return data.Items || [];
+    const uid = this.getUserId();
+    try {
+      const res = await fetch(`${this.serverUrl}/Users/${uid}/Views`, {
+        headers: this.getHeaders()
+      });
+      if (!res.ok) throw new Error('Failed views');
+      const data = await res.json();
+      return data.Items || [];
+    } catch {
+      try {
+        const pubRes = await fetch(`${this.serverUrl}/Items?Recursive=true&IncludeItemTypes=Audio&Limit=50`, {
+          headers: this.getHeaders()
+        });
+        if (!pubRes.ok) return [];
+        const pubData = await pubRes.json();
+        return pubData.Items || [];
+      } catch {
+        return [];
+      }
+    }
   }
 
   public async getItems(params?: {
@@ -160,9 +167,9 @@ export class JellyfinApiService {
     sortBy?: string;
     sortOrder?: string;
   }): Promise<MediaItem[]> {
-    if (!this.userId) throw new Error('Not authenticated');
+    const uid = this.getUserId();
     const queryParams = new URLSearchParams();
-    queryParams.append('userId', this.userId);
+    queryParams.append('userId', uid);
     queryParams.append('Recursive', 'true');
     if (params?.parentId) queryParams.append('ParentId', params.parentId);
     if (params?.includeItemTypes) queryParams.append('IncludeItemTypes', params.includeItemTypes);
@@ -172,21 +179,45 @@ export class JellyfinApiService {
     if (params?.sortOrder) queryParams.append('SortOrder', params.sortOrder);
     queryParams.append('Fields', 'Overview,PrimaryImageAspectRatio,UserData,MediaSources,ProductionYear,RunTimeTicks');
 
-    const res = await fetch(`${this.serverUrl}/Users/${this.userId}/Items?${queryParams.toString()}`, {
-      headers: this.getHeaders()
-    });
-    if (!res.ok) throw new Error('Failed to fetch items');
-    const data = await res.json();
-    return data.Items || [];
+    try {
+      const res = await fetch(`${this.serverUrl}/Users/${uid}/Items?${queryParams.toString()}`, {
+        headers: this.getHeaders()
+      });
+      if (!res.ok) throw new Error('Failed user items');
+      const data = await res.json();
+      return data.Items || [];
+    } catch {
+      try {
+        const pubUrl = new URL(`${this.serverUrl}/Items`);
+        pubUrl.searchParams.append('Recursive', 'true');
+        if (params?.includeItemTypes) pubUrl.searchParams.append('IncludeItemTypes', params.includeItemTypes);
+        if (params?.searchTerm) pubUrl.searchParams.append('SearchTerm', params.searchTerm);
+        if (params?.limit) pubUrl.searchParams.append('Limit', params.limit.toString());
+        const pubRes = await fetch(pubUrl.toString(), { headers: this.getHeaders() });
+        if (!pubRes.ok) return [];
+        const pubData = await pubRes.json();
+        return pubData.Items || [];
+      } catch {
+        return [];
+      }
+    }
   }
 
   public async getItem(itemId: string): Promise<MediaItem> {
-    if (!this.userId) throw new Error('Not authenticated');
-    const res = await fetch(`${this.serverUrl}/Users/${this.userId}/Items/${itemId}`, {
-      headers: this.getHeaders()
-    });
-    if (!res.ok) throw new Error('Failed to fetch item details');
-    return await res.json();
+    const uid = this.getUserId();
+    try {
+      const res = await fetch(`${this.serverUrl}/Users/${uid}/Items/${itemId}`, {
+        headers: this.getHeaders()
+      });
+      if (!res.ok) throw new Error('Failed item details');
+      return await res.json();
+    } catch {
+      const pubRes = await fetch(`${this.serverUrl}/Items/${itemId}`, {
+        headers: this.getHeaders()
+      });
+      if (!pubRes.ok) throw new Error('Failed to fetch item details');
+      return await pubRes.json();
+    }
   }
 
   public getImageUrl(itemId: string, tag?: string, type: 'Primary' | 'Backdrop' = 'Primary'): string {

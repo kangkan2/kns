@@ -10,9 +10,9 @@ import { SettingsView } from './components/SettingsView';
 import { ServerSwitchModal } from './components/ServerSwitchModal';
 import { VideoPlayerModal } from './components/VideoPlayerModal';
 import { LoginModal } from './components/LoginModal';
+import { ServerMusicLibrary } from './components/ServerMusicLibrary';
 import { jellyfinApi, MediaItem } from './services/jellyfinApi';
 import { offlineStorage } from './services/offlineStorage';
-import { ChromeDownloadManager } from './components/ChromeDownloadManager';
 import { X } from 'lucide-react';
 
 export default function App() {
@@ -22,7 +22,7 @@ export default function App() {
   const [userName, setUserName] = useState<string | undefined>(jellyfinApi.getUserId() ? 'Connected User' : undefined);
 
   // Modal overlays over fullscreen webview
-  const [activeModal, setActiveModal] = useState<'none' | 'downloads' | 'settings' | 'login' | 'serverSwitch'>('none');
+  const [activeModal, setActiveModal] = useState<'none' | 'downloads' | 'settings' | 'login' | 'serverSwitch' | 'serverMusic'>('none');
   const [playingItem, setPlayingItem] = useState<MediaItem | null>(null);
 
   // Network listener & server connectivity check
@@ -79,9 +79,20 @@ export default function App() {
             serverUrl={serverUrl}
             onOpenDownloads={() => setActiveModal('downloads')}
             onOpenSettings={() => setActiveModal('settings')}
+            onOpenServerMusicLibrary={() => setActiveModal('serverMusic')}
             downloadsCount={downloadsCount}
             isOnline={isOnline}
           />
+
+          {/* Server Music Library */}
+          {activeModal === 'serverMusic' && (
+            <ServerMusicLibrary
+              serverUrl={serverUrl}
+              userId={jellyfinApi.getUserId() || 'guest'}
+              onBack={() => setActiveModal('none')}
+              onOpenDownloads={() => setActiveModal('downloads')}
+            />
+          )}
 
           {/* Fullscreen Offline Mode / Downloads Hub */}
           {activeModal === 'downloads' && (
@@ -169,12 +180,7 @@ export default function App() {
             />
           )}
 
-          {/* Chrome-style In-App Download Manager Shelf */}
-          <ChromeDownloadManager
-            serverUrl={serverUrl}
-            userId={jellyfinApi.getUserId() || 'guest'}
-            onOpenDownloads={() => setActiveModal('downloads')}
-          />
+
         </div>
 
         {/* Mobile Home Indicator (Visible on desktop phone frame) */}

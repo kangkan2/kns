@@ -22,12 +22,10 @@ export const OfflineDownloadsHub: React.FC<OfflineDownloadsHubProps> = ({
 }) => {
   const [downloads, setDownloads] = useState<AccountScopedDownload[]>([]);
   const [localFiles, setLocalFiles] = useState<LocalImportedFile[]>([]);
-  const [serverSongs, setServerSongs] = useState<MediaItem[]>([]);
   const [playlists, setPlaylists] = useState<UserPlaylist[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState<'Songs' | 'Server Songs' | 'Playlists'>('Songs');
+  const [activeFilter, setActiveFilter] = useState<'Songs' | 'Playlists'>('Songs');
   const [searchQuery, setSearchQuery] = useState('');
-  const [downloadingSongId, setDownloadingSongId] = useState<string | null>(null);
 
   // Playlist view modal state
   const [selectedPlaylist, setSelectedPlaylist] = useState<UserPlaylist | null>(null);
@@ -59,15 +57,6 @@ export const OfflineDownloadsHub: React.FC<OfflineDownloadsHubProps> = ({
       setLocalFiles(lList);
       setPlaylists(pList);
 
-      if (isOnline) {
-        try {
-          const sSongs = await jellyfinApi.getItems({ includeItemTypes: 'Audio', limit: 100 });
-          setServerSongs(sSongs);
-        } catch (err) {
-          console.warn('Failed to load server songs', err);
-        }
-      }
-
       if (selectedPlaylist) {
         const updatedPl = pList.find(p => p.id === selectedPlaylist.id);
         if (updatedPl) setSelectedPlaylist(updatedPl);
@@ -76,22 +65,6 @@ export const OfflineDownloadsHub: React.FC<OfflineDownloadsHubProps> = ({
       console.error('Failed to load offline storage', e);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleDownloadServerSong = async (item: MediaItem) => {
-    try {
-      setDownloadingSongId(item.Id);
-      const blob = await jellyfinApi.downloadItemBlob(item.Id);
-      const currentUserId = userId || jellyfinApi.getUserId() || 'guest';
-      await offlineStorage.saveDownload(serverUrl, currentUserId, item, blob, 'ready', 100);
-      await loadData();
-      alert(`"${item.Name}" downloaded successfully!`);
-    } catch (err: any) {
-      console.error('Download error on Android:', err);
-      alert('Download failed. Please check network connection on Android.');
-    } finally {
-      setDownloadingSongId(null);
     }
   };
 
@@ -330,10 +303,9 @@ export const OfflineDownloadsHub: React.FC<OfflineDownloadsHubProps> = ({
             </button>
           )}
         </div>
-
         {/* Filter Pills Row */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          {(['Songs', 'Server Songs', 'Playlists'] as const).map((filter) => (
+          {(['Songs', 'Playlists'] as const).map((filter) => (
             <button
               key={filter}
               onClick={() => {
@@ -417,77 +389,7 @@ export const OfflineDownloadsHub: React.FC<OfflineDownloadsHubProps> = ({
                   <div className="p-12 text-center rounded-3xl bg-white/10 border border-white/15 space-y-2 shadow-xl">
                     <Music className="w-8 h-8 text-cyan-400 mx-auto animate-bounce" />
                     <h3 className="text-sm font-bold text-white">No Songs Found</h3>
-                    <p className="text-xs text-slate-300">Download Jellyfin songs or import local MP3 files to play them here.</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Server Songs Tab */}
-          {activeFilter === 'Server Songs' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-white tracking-tight">Jellyfin Server Songs</h2>
-                <p className="text-xs text-slate-400">{serverSongs.length} available online</p>
-              </div>
-
-              <div className="space-y-2">
-                {serverSongs
-                  .filter(s => s.Name.toLowerCase().includes(searchQuery.toLowerCase()))
-                  .map((song) => {
-                    const isAlreadyDownloaded = downloads.some(d => d.itemId === song.Id);
-                    const isDownloading = downloadingSongId === song.Id;
-                    const imageUrl = song.ImageTags?.Primary ? jellyfinApi.getImageUrl(song.Id, song.ImageTags.Primary) : null;
-
-                    return (
-                      <div
-                        key={song.Id}
-                        className="group bg-white/10 border border-white/15 hover:border-cyan-400/50 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-lg transition-all"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 shadow border border-white/20 bg-slate-800 flex items-center justify-center">
-                            {imageUrl ? (
-                              <img src={imageUrl} alt={song.Name} className="w-full h-full object-cover" />
-                            ) : (
-                              <div className="w-full h-full bg-gradient-to-br from-purple-600 to-indigo-800 flex items-center justify-center">
-                                <Music className="w-5 h-5 text-white" />
-                              </div>
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <h4 className="font-bold text-white text-xs truncate">{song.Name}</h4>
-                            <p className="text-[10px] text-slate-300">{(song as any).AlbumArtist || (song as any).Artists?.join(', ') || 'Jellyfin Server'}</p>
-                          </div>
-                        </div>
-
-                        <div className="shrink-0">
-                          <button
-                            onClick={() => handleDownloadServerSong(song)}
-                            disabled={isAlreadyDownloaded || isDownloading}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow ${
-                              isAlreadyDownloaded
-                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 cursor-default'
-                                : isDownloading
-                                ? 'bg-cyan-500/50 text-black cursor-wait'
-                                : 'bg-cyan-400 hover:bg-cyan-300 text-black'
-                            }`}
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>
-                              {isAlreadyDownloaded ? 'Saved In-App' : isDownloading ? 'Downloading...' : 'Download In-App'}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                {serverSongs.length === 0 && (
-                  <div className="p-12 text-center rounded-3xl bg-white/10 border border-white/15 space-y-2 shadow-xl">
-                    <Music className="w-8 h-8 text-cyan-400 mx-auto animate-bounce" />
-                    <h3 className="text-sm font-bold text-white">No Server Songs Found</h3>
-                    <p className="text-xs text-slate-300">Ensure you are connected to your Jellyfin server to browse and download songs in-app.</p>
+                    <p className="text-xs text-slate-300">Import local MP3 files or download media to play them here.</p>
                   </div>
                 )}
               </div>
